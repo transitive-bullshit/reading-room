@@ -23,6 +23,7 @@ interface BookDetailProps {
 }
 
 const easeOut = 'cubic-bezier(0.23, 1, 0.32, 1)'
+
 const months = [
   'January',
   'February',
@@ -44,6 +45,7 @@ function displayDate(date: LibraryDate | null): string | null {
   if (date.precision === 'year') return year ?? date.sourceText
   const monthName = months[Number(month) - 1]
   if (!monthName) return date.sourceText
+
   return date.precision === 'month'
     ? `${monthName} ${year}`
     : `${monthName} ${Number(day)}, ${year}`
@@ -56,6 +58,7 @@ function originTransform(
   if (!origin || origin.width <= 0 || origin.height <= 0) {
     return 'translate3d(0, 26px, 0) rotateX(9deg) rotateZ(-3deg) scale(0.96)'
   }
+
   const x = origin.x + origin.width / 2 - (rect.x + rect.width / 2)
   const y = origin.y + origin.height / 2 - (rect.y + rect.height / 2)
   // This scale is measured from a real book already in the room, rather than
@@ -113,13 +116,16 @@ export function BookDetail({
     generationRef.current = generation
     closingRef.current = false
     delete dialog.dataset.closing
+
     const trigger =
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null
+
     const reduced = window.matchMedia(
       '(prefers-reduced-motion: reduce)'
     ).matches
+
     const spatial = !reduced
     const duration = reduced ? 120 : originWidth && !pickupComplete ? 760 : 280
     motionRef.current = { spatial, duration }
@@ -133,38 +139,51 @@ export function BookDetail({
       originHeight !== undefined
         ? { x: originX, y: originY, width: originWidth, height: originHeight }
         : undefined
+
     const rect = cover.getBoundingClientRect()
     const tablePickup = spatial && measuredOrigin && !pickupComplete
+
     const deltaX = measuredOrigin
       ? measuredOrigin.x + measuredOrigin.width / 2 - (rect.x + rect.width / 2)
       : 0
+
     const deltaY = measuredOrigin
       ? measuredOrigin.y +
         measuredOrigin.height / 2 -
         (rect.y + rect.height / 2)
       : 0
+
     const scale = measuredOrigin
       ? Math.max(0.12, measuredOrigin.width / rect.width)
       : 1
+
     const ratio = measuredOrigin
       ? measuredOrigin.height /
         measuredOrigin.width /
         (rect.height / rect.width)
       : 1
+
     const tilt = Math.min(
       64,
       Math.max(22, (Math.acos(Math.min(1, ratio)) * 180) / Math.PI)
     )
+
     const slot = trigger?.closest('.table-book-slot')
+
     const angle = slot
-      ? parseFloat(getComputedStyle(slot).getPropertyValue('--book-angle')) || 0
+      ? Number.parseFloat(
+          getComputedStyle(slot).getPropertyValue('--book-angle')
+        ) || 0
       : -6
+
     const from = tablePickup
       ? `translate3d(${deltaX}px, ${deltaY}px, 0) rotateZ(${angle}deg) rotateX(${tilt}deg) rotateY(-6deg) scale(${scale})`
       : spatial
         ? originTransform(measuredOrigin, rect)
         : 'none'
+
     returnTransformRef.current = from
+
     const animate = (
       element: HTMLElement,
       frames: Keyframe[],
@@ -177,6 +196,7 @@ export function BookDetail({
         easing,
         fill: 'both'
       })
+
       animationsRef.current.push(animation)
     }
 
@@ -212,6 +232,7 @@ export function BookDetail({
         { opacity: 1, transform: 'translate3d(0, 0, 0) rotateX(0) scale(1)' }
       ])
     }
+
     animate(
       page,
       [
@@ -225,6 +246,7 @@ export function BookDetail({
       ],
       tablePickup ? 360 : 0
     )
+
     for (const element of [binding, bookplate]) {
       animate(
         element,
@@ -232,6 +254,7 @@ export function BookDetail({
         tablePickup ? 390 : spatial ? 40 : 0
       )
     }
+
     titleRef.current?.focus({ preventScroll: true })
 
     return () => {
@@ -239,6 +262,7 @@ export function BookDetail({
       for (const animation of animationsRef.current) animation.cancel()
       animationsRef.current = []
       if (dialog.open) dialog.close()
+
       // Native dialogs normally restore focus themselves. This also covers a
       // parent unmounting the component while an opening animation is active.
       if (!document.querySelector('dialog[open]')) {
@@ -248,7 +272,9 @@ export function BookDetail({
             element.getClientRects().length &&
             getComputedStyle(element).visibility !== 'hidden'
           )
+
         const label = trigger?.getAttribute('aria-label')
+
         const replacement = label
           ? Array.from(
               document.querySelectorAll<HTMLElement>(
@@ -259,10 +285,12 @@ export function BookDetail({
                 element.getAttribute('aria-label') === label && visible(element)
             )
           : null
+
         const destination = visible(trigger)
           ? trigger
           : (replacement ??
             document.querySelector<HTMLElement>('.room-create-button'))
+
         destination?.focus({ preventScroll: true })
       }
     }
@@ -274,29 +302,37 @@ export function BookDetail({
     const dialog = dialogRef.current
     if (!dialog) return onClose()
     const generation = generationRef.current
+
     const { spatial: spatialEnabled, duration: entryDuration } =
       motionRef.current
+
     const spatial = spatialEnabled && !immediate
     const duration = immediate ? 0 : Math.min(entryDuration, 220)
+
     const elements = [
       coverRef.current,
       pageRef.current,
       bindingRef.current,
       bookplateRef.current
     ]
+
     // Snapshot before cancelling an interrupted entrance so an immediate
     // dismissal continues from what is currently visible, without a jump.
     const visible = elements.map((element) => {
       const style = element ? getComputedStyle(element) : null
+
       return {
         opacity: style?.opacity ?? '1',
         transform: style?.transform ?? 'none'
       }
     })
+
     for (const animation of animationsRef.current) animation.cancel()
     dialog.dataset.closing = 'true'
+
     const animations = elements.flatMap((element, index) => {
       if (!element) return []
+
       const transform = !spatial
         ? 'none'
         : index === 0
@@ -304,6 +340,7 @@ export function BookDetail({
           : index === 1
             ? 'perspective(1400px) rotateY(-18deg)'
             : 'none'
+
       return [
         element.animate(
           [visible[index] ?? { opacity: '1' }, { opacity: 0, transform }],
@@ -315,10 +352,13 @@ export function BookDetail({
         )
       ]
     })
+
     animationsRef.current = animations
+
     await Promise.all(
       animations.map((animation) => animation.finished.catch(() => undefined))
     )
+
     if (generation !== generationRef.current) return
     if (dialog.open) dialog.close()
     onClose()
@@ -327,18 +367,23 @@ export function BookDetail({
   if (!book) return null
   const coverUrl = book.cover.localPath ?? book.cover.remoteUrl
   const aspect = (coverAspects as Record<string, number>)[book.id] ?? 2 / 3
+
   const mostRecentRead = book.personal.datesRead.reduce<LibraryDate | null>(
     (latest, date) => (!latest || date.value > latest.value ? date : latest),
     null
   )
+
   const readDate = displayDate(mostRecentRead)
+
   const publishedDate = displayDate(
     book.firstPublished ?? book.editionPublished
   )
+
   const paragraphs =
     book.description?.split(/\n+/).filter((paragraph) => paragraph.trim()) ?? []
 
   return (
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/click-events-have-key-events -- Native modal supports Escape and a close button; pointer handlers dismiss on backdrop clicks.
     <dialog
       ref={dialogRef}
       className='rr-book-detail'

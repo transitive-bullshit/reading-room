@@ -24,8 +24,10 @@ void test('the featured collection contains 42 distinct books while preserving a
 void test('featured membership and order stay fixed when ratings and source order change', () => {
   const source = structuredClone(library.books).reverse()
   const included = new Set(featuredBookIds)
+
   for (const book of source)
     book.personal.rating = included.has(book.id) ? 1 : 5
+
   assert.deepEqual(
     getFeaturedBooks(source).map((book) => book.id),
     featuredBookIds
@@ -67,6 +69,7 @@ void test("Heaven's River and every Tanya edition remain in the library but leav
       book.authors.includes('Carlo Zen') ||
       /The Saga of Tanya the Evil|幼女戦記/.test(book.title)
   )
+
   assert.equal(excluded.length, 14)
   assert.ok(excluded.some((book) => book.language === 'Japanese'))
   assert.ok(excluded.every((book) => !featuredBookIds.includes(book.id)))
@@ -76,6 +79,7 @@ void test('all eight Tanya Huff books and Fourth Wing remain in the library but 
   const tanyaHuff = library.books.filter((book) =>
     book.authors.includes('Tanya Huff')
   )
+
   assert.equal(tanyaHuff.length, 8)
   assert.ok(tanyaHuff.every((book) => !featuredBookIds.includes(book.id)))
   const fourthWing = library.books.find((book) => book.id === '63219094')
@@ -89,8 +93,10 @@ void test('all ten Beginning After the End volumes remain in the library but lea
       /The Beginning after the End/i.test(series.title)
     )
   )
+
   assert.equal(series.length, 10)
   assert.ok(series.every((book) => !featuredBookIds.includes(book.id)))
+
   assert.ok(
     getFeaturedBooks(library.books).every(
       (book) => !book.authors.includes('TurtleMe')
@@ -100,12 +106,14 @@ void test('all ten Beginning After the End volumes remain in the library but lea
 
 void test('only the first Mistborn and first Bobiverse book remain featured', () => {
   const featured = getFeaturedBooks(library.books)
+
   assert.deepEqual(
     featured
       .filter((book) => book.authors.includes('Brandon Sanderson'))
       .map((book) => book.id),
     ['123224254']
   )
+
   assert.deepEqual(
     featured
       .filter((book) =>
@@ -114,6 +122,7 @@ void test('only the first Mistborn and first Bobiverse book remain featured', ()
       .map((book) => book.id),
     ['32109569']
   )
+
   assert.ok(library.books.some((book) => book.id === '35506021'))
   assert.ok(library.books.some((book) => book.id === '23947089'))
 })
@@ -121,7 +130,9 @@ void test('only the first Mistborn and first Bobiverse book remain featured', ()
 void test("the first featured Old Man's War edition remains and both source records are retained", () => {
   const matches = (book: LibraryData['books'][number]) =>
     book.title === "Old Man's War" && book.authors.includes('John Scalzi')
+
   assert.equal(library.books.filter(matches).length, 2)
+
   assert.deepEqual(
     getFeaturedBooks(library.books)
       .filter(matches)
@@ -137,10 +148,12 @@ void test('only the first Hyperion remains featured while all four Cantos books 
         series.url === 'https://www.goodreads.com/series/40461-hyperion-cantos'
     )
   )
+
   assert.deepEqual(
     new Set(cantos.map((book) => book.id)),
     new Set(['77566', '10429950', '3977', '11289'])
   )
+
   assert.deepEqual(
     getFeaturedBooks(library.books)
       .filter((book) => cantos.includes(book))

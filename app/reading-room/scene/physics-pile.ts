@@ -33,10 +33,12 @@ function boundedGaussian(index: number, seed: number, limit: number) {
     const radius = Math.sqrt(
       -2 * Math.log(Math.max(1e-9, variation(index, seed + attempt * 2)))
     )
+
     const angle = variation(index, seed + attempt * 2 + 1) * Math.PI * 2
     const sample = radius * Math.cos(angle)
     if (Math.abs(sample) < limit) return sample
   }
+
   return 0
 }
 
@@ -47,6 +49,7 @@ function orientation(yaw: number, pitch: number, roll: number): Rotation {
   const sx = Math.sin(pitch / 2)
   const cz = Math.cos(roll / 2)
   const sz = Math.sin(roll / 2)
+
   return {
     x: cy * sx * cz + sy * cx * sz,
     y: sy * cx * cz - cy * sx * sz,
@@ -74,19 +77,25 @@ export function getPileDrop(
   const pitch = (variation(order, 2) - 0.5) * 0.4
   const roll = (variation(order, 3) - 0.5) * 0.36
   const halfDiagonal = Math.hypot(dimensions.width, dimensions.depth) / 2
+
   const reachX = Math.min(
     large ? 3.5 : 2.75,
     TABLE_WIDTH / 2 - halfDiagonal - (large ? 0.3 : 0.8)
   )
+
   const reachZ = Math.min(
     large ? 1.7 : 1.34,
     TABLE_DEPTH / 2 - halfDiagonal - (large ? 0.15 : 0.55)
   )
+
   const spreadX = large ? 2.7 : 1.6
   const spreadZ = large ? 1.1 : 0.65
+
   const horizontal =
     boundedGaussian(Math.floor(order / 2), 31, reachX / spreadX) * spreadX
+
   const depth = boundedGaussian(order, 71, reachZ / spreadZ) * spreadZ
+
   return {
     position: {
       x: horizontal * (order % 2 ? -1 : 1) * lateTaper * footprint,
@@ -120,6 +129,7 @@ function axes(q: Rotation) {
 
 function bounds(body: BookBody, dimensions?: BookDimensions) {
   const extents = body.collider(0).halfExtents()
+
   const half = dimensions
     ? {
         x: dimensions.width / 2,
@@ -131,7 +141,9 @@ function bounds(body: BookBody, dimensions?: BookDimensions) {
         y: (extents?.y ?? 0.08) + 0.012,
         z: (extents?.z ?? 0.95) + 0.012
       }
+
   const { right, up, forward } = axes(body.rotation())
+
   return {
     x:
       Math.abs(right.x) * half.x +
@@ -154,12 +166,15 @@ export function scatterAbove(selected: BookBody, others: PileBook[]) {
   const selectedBounds = bounds(selected)
   let scattered = 0
   const maxHeight = others.length > 25 ? 4.5 : 2.6
+
   for (const { body, dimensions } of others) {
     if (body.handle === selected.handle || !body.isDynamic()) continue
     const point = body.translation()
     const dy = point.y - origin.y
+
     if (dy <= Math.max(0.035, dimensions.height * 0.2) || dy > maxHeight)
       continue
+
     const extent = bounds(body, dimensions)
     const dx = point.x - origin.x
     const dz = point.z - origin.z
@@ -175,25 +190,31 @@ export function scatterAbove(selected: BookBody, others: PileBook[]) {
       0,
       1
     )
+
     const weight = (0.45 + overlap * 0.55) / (1 + dy * 0.18)
     const fallback = variation(scattered, 9) * Math.PI * 2
     let outwardX = dx
     let outwardZ = dz
+
     if (Math.hypot(dx, dz) < 0.12) {
       outwardX = Math.cos(fallback)
       outwardZ = Math.sin(fallback)
     }
+
     // Redirect an edge-facing push toward the table before applying it. This
     // caps travel without arresting the body's existing collision velocity.
     if (Math.abs(point.x) + extent.x > TABLE_WIDTH / 2 - 1)
       outwardX = -Math.sign(point.x) * Math.max(0.45, Math.abs(outwardX))
+
     if (Math.abs(point.z) + extent.z > TABLE_DEPTH / 2 - 0.9)
       outwardZ = -Math.sign(point.z) * Math.max(0.45, Math.abs(outwardZ))
+
     const length = Math.max(0.001, Math.hypot(outwardX, outwardZ))
     outwardX /= length
     outwardZ /= length
     const mass = Math.max(0.05, body.mass())
     const speed = 0.9 + weight * 1.05
+
     body.applyImpulse(
       {
         x: outwardX * speed * mass,
@@ -202,6 +223,7 @@ export function scatterAbove(selected: BookBody, others: PileBook[]) {
       },
       true
     )
+
     body.applyTorqueImpulse(
       {
         x: -outwardZ * 0.035 * mass,
@@ -210,7 +232,9 @@ export function scatterAbove(selected: BookBody, others: PileBook[]) {
       },
       true
     )
+
     scattered++
   }
+
   return scattered
 }

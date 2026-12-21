@@ -58,6 +58,7 @@ type Phase =
   | 'scattering'
   | 'parking'
   | 'parked'
+
 interface PhysicalBook {
   book: LibraryBook
   mesh: THREE.Group
@@ -80,6 +81,7 @@ interface PhysicalBook {
   guide?: BookRearrangement
   keepGroupedHome?: boolean
 }
+
 interface Runtime {
   setBooks: (books: LibraryBook[]) => Promise<void>
   start: () => void
@@ -90,6 +92,7 @@ interface Runtime {
   arrange: (grouping: PileGrouping, activeGroupId?: string) => void
   destroy: () => void
 }
+
 const ease = (value: number) => 1 - (1 - value) ** 3
 const smooth = (value: number) => value * value * (3 - 2 * value)
 
@@ -101,10 +104,12 @@ async function prepareBookMeshes(
   const completed = new Set<THREE.Group>()
   let abandoned = false
   let timeout: ReturnType<typeof setTimeout> | undefined
+
   const discard = (mesh: THREE.Group) => {
     disposeBookMesh(mesh)
     mesh.clear()
   }
+
   try {
     return await Promise.race([
       Promise.all([
@@ -114,8 +119,10 @@ async function prepareBookMeshes(
               maxTextureEdge: 768,
               compact: true
             })
+
             if (abandoned) discard(result.mesh)
             else completed.add(result.mesh)
+
             return result
           })
         ),
@@ -152,11 +159,13 @@ async function createRuntime(
   const physics = await loadPhysics()
   const scene = new THREE.Scene()
   const camera = makeCamera()
+
   const renderer = new THREE.WebGLRenderer({
     alpha: true,
     antialias: true,
     powerPreference: 'high-performance'
   })
+
   const world = makeWorld(physics)
   world.forEachRigidBody((body) => body.setEnabled(false))
   const impacts = createBookImpacts(physics, world)
@@ -192,10 +201,12 @@ async function createRuntime(
   const hearth = new THREE.PointLight('#ffb363', 50, 16, 2)
   hearth.position.set(7, 4, -2)
   scene.add(hearth)
+
   const shadow = new THREE.Mesh(
     new THREE.PlaneGeometry(10, 6.365),
     new THREE.ShadowMaterial({ opacity: 0.34, color: '#15100a' })
   )
+
   shadow.rotation.x = -Math.PI / 2
   shadow.position.y = 0.002
   shadow.receiveShadow = true
@@ -210,6 +221,7 @@ async function createRuntime(
   glowContext.fillStyle = gradient
   glowContext.fillRect(0, 0, 128, 128)
   const glowTexture = new THREE.CanvasTexture(glowCanvas)
+
   const focusPool = new THREE.Mesh(
     new THREE.PlaneGeometry(1, 1),
     new THREE.MeshBasicMaterial({
@@ -221,6 +233,7 @@ async function createRuntime(
       toneMapped: false
     })
   )
+
   focusPool.rotation.x = -Math.PI / 2
   scene.add(focusPool)
   const selectionGlow = createBookSelection()
@@ -236,6 +249,7 @@ async function createRuntime(
   const position = new THREE.Vector3()
   const rotation = new THREE.Quaternion()
   const pickupTarget = new THREE.Vector3(0, 3.35, 1.7)
+
   const pickupRotation = camera.quaternion
     .clone()
     .multiply(
@@ -244,6 +258,7 @@ async function createRuntime(
         Math.PI / 2
       )
     )
+
   let batch = 0
   let destroyed = false
   let prepared = false
@@ -263,6 +278,7 @@ async function createRuntime(
   let accumulator = 0
   let simulationTime = 0
   let animationFrame = 0
+
   let press:
     | {
         entry: PhysicalBook
@@ -275,16 +291,20 @@ async function createRuntime(
         orientation: THREE.Quaternion
       }
     | undefined
+
   const reducedMotion = window.matchMedia(
     '(prefers-reduced-motion: reduce)'
   ).matches
+
   let mobile = host.clientWidth <= 620
+
   function setBookScale(entry: PhysicalBook, value: number) {
     if (Math.abs(value - entry.scale) < 0.00001) return
     entry.scale = value
     entry.mesh.scale.setScalar(value)
     resizeBookCollider(entry.body, entry.dimensions, value)
   }
+
   function animateBookScale(entry: PhysicalBook, value: number) {
     entry.scaling = {
       from: entry.scale,
@@ -293,6 +313,7 @@ async function createRuntime(
       duration: reducedMotion ? 0.18 : 0.85
     }
   }
+
   function visibleDimensions(entry: PhysicalBook): BookDimensions {
     return {
       width: entry.dimensions.width * entry.scale,
@@ -301,20 +322,25 @@ async function createRuntime(
       mass: entry.dimensions.mass
     }
   }
+
   function parkBook(entry: PhysicalBook, index: number) {
     if (entry.phase === 'parked' || entry.phase === 'selected') return
+
     if (press?.entry === entry) {
       if (host.hasPointerCapture(press.pointerId))
         host.releasePointerCapture(press.pointerId)
+
       press = undefined
       host.classList.remove('is-dragging')
     }
+
     entry.guide = undefined
     entry.scaling = undefined
     entry.body.collider(0).setEnabled(false)
     entry.body.setBodyType(physics.RigidBodyType.KinematicPositionBased, true)
     entry.body.resetForces(true)
     entry.body.resetTorques(true)
+
     if (reducedMotion) {
       entry.body.setLinvel({ x: 0, y: 0, z: 0 }, true)
       entry.body.setAngvel({ x: 0, y: 0, z: 0 }, true)
@@ -323,6 +349,7 @@ async function createRuntime(
       entry.phase = 'parked'
       return
     }
+
     entry.from.copy(entry.body.translation())
     entry.fromRotation.copy(entry.body.rotation())
     entry.parkingTarget = entry.from.clone()
@@ -333,14 +360,18 @@ async function createRuntime(
     entry.duration = 540
     entry.body.setEnabled(true)
   }
+
   function projectLabels() {
     if (!pileLabels.length) return
+
     const projected = pileLabels.map((label) => {
       temp
         .set(label.position.x, label.position.y, label.position.z)
         .project(camera)
+
       return { x: ((temp.x + 1) / 2) * 1600, y: ((1 - temp.y) / 2) * 900 }
     })
+
     const frameBounds = frame.getBoundingClientRect()
     const hostBounds = host.getBoundingClientRect()
     const scale = frameBounds.width / 1600
@@ -348,59 +379,74 @@ async function createRuntime(
     const visibleLeft = (hostBounds.left - frameBounds.left) / scale + gutter
     const visibleRight = (hostBounds.right - frameBounds.left) / scale - gutter
     const room = host.closest('.reading-room')
+
     const controls = room
       ?.querySelector('.room-grouping')
       ?.getBoundingClientRect()
+
     const heading = room
       ?.querySelector('.room-heading')
       ?.getBoundingClientRect()
+
     const upperEdge = mobile ? controls?.bottom : heading?.bottom
     const lowerEdge = mobile ? hostBounds.bottom : controls?.top
+
     const visibleTop =
       ((upperEdge ?? hostBounds.top) - frameBounds.top) / scale + gutter
+
     const visibleBottom =
       ((lowerEdge ?? hostBounds.bottom) - frameBounds.top) / scale - gutter
+
     projected.forEach((point, index) => {
       const element = labelLayer.children[index] as HTMLElement | undefined
       if (!element) return
+
       const row = projected.filter(
         (_, otherIndex) =>
           Math.sign(pileLabels[otherIndex]!.position.z) ===
           Math.sign(pileLabels[index]!.position.z)
       )
+
       const left = Math.max(
         visibleLeft,
         ...row
           .filter((other) => other.x < point.x)
           .map((other) => (other.x + point.x) / 2 + gutter / 2)
       )
+
       const right = Math.min(
         visibleRight,
         ...row
           .filter((other) => other.x > point.x)
           .map((other) => (other.x + point.x) / 2 - gutter / 2)
       )
+
       // Give each projected pile its own cell before wrapping the label, so
       // keeping an edge label on screen cannot cover its neighbor's button.
       element.style.width = `${Math.min(220, right - left)}px`
+
       const x = THREE.MathUtils.clamp(
         point.x,
         left + element.offsetWidth / 2,
         right - element.offsetWidth / 2
       )
+
       const y = THREE.MathUtils.clamp(
         point.y,
         visibleTop + element.offsetHeight / 2,
         visibleBottom - element.offsetHeight / 2
       )
+
       element.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`
     })
   }
+
   const resize = () => {
     const scale = Math.max(host.clientWidth / 1600, host.clientHeight / 900)
     frame.style.setProperty('--scene-scale', String(scale))
     const nextMobile = host.clientWidth <= 620
     const organized = requestedGrouping !== 'free'
+
     if (nextMobile)
       alignCamera(
         camera,
@@ -410,56 +456,72 @@ async function createRuntime(
       )
     else
       alignCamera(camera, Math.min(1, (host.clientWidth / scale - 65) / 1200))
+
     const resizedMound = nextMobile !== mobile && Boolean(moundMemory)
     const wasRestoring = requestedGrouping === 'free' && Boolean(moundTargets)
     mobile = nextMobile
+
     if (resizedMound) {
       arrangementRevision++
       resetMoundMemory(false)
       if (wasRestoring) arrange('free', activeGroupId)
     }
+
     projectLabels()
   }
+
   resize()
   const observer = new ResizeObserver(resize)
   observer.observe(host)
+
   function pointRay(event: PointerEvent) {
     const bounds = renderer.domElement.getBoundingClientRect()
+
     pointer.set(
       ((event.clientX - bounds.left) / bounds.width) * 2 - 1,
       1 - ((event.clientY - bounds.top) / bounds.height) * 2
     )
+
     raycaster.setFromCamera(pointer, camera)
   }
+
   function hit(event: PointerEvent) {
     pointRay(event)
+
     const active = entries.filter(
       (entry) =>
         entry.phase === 'resting' && entry.included && entry.mesh.visible
     )
+
     const result = raycaster.intersectObjects(
       active.map((entry) => entry.mesh),
       true
     )[0]
+
     return result
       ? active.find((entry) => entry.book.id === result.object.userData.bookId)
       : undefined
   }
+
   function setHover(entry?: PhysicalBook) {
     if (hovered === entry?.book.id) return
     hovered = entry?.book.id
     host.classList.toggle('is-over-book', Boolean(entry))
     callbacks.onHover(entry?.book ?? null)
   }
+
   function wakeNeighbours(entry: PhysicalBook) {
     const point = entry.body.translation()
+
     for (const other of entries) {
       if (other === entry || !other.body.isDynamic()) continue
       const nearby = other.body.translation()
+
       if (Math.hypot(nearby.x - point.x, nearby.z - point.z) < 2.3)
         other.body.wakeUp()
     }
   }
+
   function pickUp(id: string) {
     if (
       !started ||
@@ -469,9 +531,11 @@ async function createRuntime(
       )
     )
       return
+
     const entry = entries.find(
       (book) => book.book.id === id && book.phase === 'resting' && book.included
     )
+
     if (!entry) return
     arrangementExempt.add(entry.book.id)
     void rememberMound()
@@ -482,6 +546,7 @@ async function createRuntime(
     entry.phase = 'scattering'
     entry.start = performance.now()
     entry.duration = 280
+
     scatterAbove(
       entry.body,
       entries
@@ -494,18 +559,22 @@ async function createRuntime(
           dimensions: visibleDimensions(other)
         }))
     )
+
     wakeNeighbours(entry)
     setHover()
   }
+
   function beginPickup(entry: PhysicalBook) {
     if (!entry.keepGroupedHome) {
       entry.home.copy(entry.mesh.position)
       entry.homeRotation.copy(entry.mesh.quaternion)
     }
+
     if (!entry.keepGroupedHome) {
       const heading = new THREE.Vector3(0, 0, 1).applyQuaternion(
         entry.mesh.quaternion
       )
+
       entry.homeRotation.setFromAxisAngle(
         new THREE.Vector3(0, 1, 0),
         THREE.MathUtils.clamp(
@@ -515,6 +584,7 @@ async function createRuntime(
         )
       )
     }
+
     entry.keepGroupedHome = false
     entry.scaling = undefined
     entry.fromScale = entry.scale
@@ -529,14 +599,17 @@ async function createRuntime(
     wakeNeighbours(entry)
     setHover()
   }
+
   function down(event: PointerEvent) {
     if (!started || event.button !== 0 || selected) return
+
     if (
       (event.target as HTMLElement).closest(
         'button, a, input, select, textarea'
       )
     )
       return
+
     const entry = hit(event)
     if (!entry) return
     arrangementExempt.add(entry.book.id)
@@ -548,14 +621,17 @@ async function createRuntime(
     entry.body.resetTorques(true)
     event.preventDefault()
     host.setPointerCapture(event.pointerId)
+
     const turnClearance =
       (Math.hypot(entry.dimensions.width, entry.dimensions.depth) *
         entry.scale) /
         2 +
       (entry.dimensions.height * entry.scale) / 2 +
       0.08
+
     dragPlane.constant = -Math.max(entry.mesh.position.y + 0.12, turnClearance)
     const center = entry.mesh.position.clone().project(camera)
+
     press = {
       entry,
       x: event.clientX,
@@ -581,6 +657,7 @@ async function createRuntime(
         )
     }
   }
+
   function move(event: PointerEvent) {
     if (!press) {
       if (
@@ -591,10 +668,13 @@ async function createRuntime(
         setHover()
         return
       }
+
       setHover(selected ? undefined : hit(event))
       return
     }
+
     if (event.pointerId !== press.pointerId) return
+
     if (
       !press.drag &&
       Math.hypot(event.clientX - press.x, event.clientY - press.y) > 5
@@ -605,6 +685,7 @@ async function createRuntime(
       host.classList.add('is-dragging')
       setHover()
     }
+
     if (!press.drag) return
     event.preventDefault()
     pointRay(event)
@@ -612,26 +693,33 @@ async function createRuntime(
     // even as the book lifts onto a higher plane above its neighbors.
     pointer.sub(press.screenOffset)
     raycaster.setFromCamera(pointer, camera)
+
     if (raycaster.ray.intersectPlane(dragPlane, target)) {
       const horizontalLimit = mobile && !activeGroupId ? 2.65 : 4.18
+
       target.x = THREE.MathUtils.clamp(
         target.x,
         -horizontalLimit,
         horizontalLimit
       )
+
       target.z = THREE.MathUtils.clamp(target.z, -2.15, 2.15)
       const time = performance.now() / 1000
+
       if (press.target) updateDragTarget(press.target, target, time)
       else press.target = createDragTarget(target, time)
     }
   }
+
   function release(event: PointerEvent) {
     if (!press || press.pointerId !== event.pointerId) return
     const { entry, drag } = press
     press = undefined
     host.classList.remove('is-dragging')
+
     if (host.hasPointerCapture(event.pointerId))
       host.releasePointerCapture(event.pointerId)
+
     if (drag) {
       entry.body.resetForces(true)
       const velocity = entry.body.linvel()
@@ -642,9 +730,11 @@ async function createRuntime(
       animateBookScale(entry, entry.homeScale)
     else pickUp(entry.book.id)
   }
+
   function leave() {
     if (!press) setHover()
   }
+
   function resetMoundMemory(pristine: boolean) {
     moundMemory?.dispose()
     moundMemory = undefined
@@ -652,14 +742,17 @@ async function createRuntime(
     moundPristine = pristine
     const active = entries.filter((entry) => entry.phase !== 'leaving')
     if (!active.length) return
+
     const seeds = active.map((entry, index) => {
       const drop = getPileDrop(index, active.length, mobile, entry.dimensions)
+
       const orientation = new THREE.Quaternion(
         drop.rotation.x,
         drop.rotation.y,
         drop.rotation.z,
         drop.rotation.w
       )
+
       return {
         id: entry.book.id,
         dimensions: entry.dimensions,
@@ -673,12 +766,15 @@ async function createRuntime(
         delayMs: drop.delayMs
       }
     })
+
     moundMemory = createMoundMemory(physics, seeds, mobile ? 2.65 : 3.85)
   }
+
   function rememberMound() {
     if (!moundMemory || moundTargets) return moundTargets
     const memory = moundMemory
     const active = entries.filter((entry) => entry.phase !== 'leaving')
+
     // Freeze the untouched heap before a reader moves a book or changes layout.
     moundTargets = memory.remember(
       active.map((entry) => ({ id: entry.book.id, body: entry.body })),
@@ -687,13 +783,17 @@ async function createRuntime(
         !selected &&
         active.every((entry) => entry.phase === 'resting' && !entry.guide)
     )
+
     moundPristine = false
+
     void moundTargets.catch((err: unknown) => {
       if (!destroyed && moundMemory === memory)
         console.error('Unable to remember the free pile', err)
     })
+
     return moundTargets
   }
+
   function arrange(grouping: PileGrouping, groupId?: string) {
     requestedGrouping = grouping
     activeGroupId = grouping === 'free' ? undefined : groupId
@@ -702,6 +802,7 @@ async function createRuntime(
     const revision = ++arrangementRevision
     if (!started || !entries.length) return
     const remembered = rememberMound()
+
     if (grouping === 'free') {
       if (remembered)
         void remembered.then(
@@ -713,19 +814,24 @@ async function createRuntime(
         )
     } else applyArrangement(grouping)
   }
+
   function applyArrangement(
     grouping: PileGrouping,
     freeTargets?: ReadonlyMap<string, PileTarget>
   ) {
     const active = entries.filter((entry) => entry.phase !== 'leaving')
+
     const groups = buildPileGroups(
       active.map((entry) => entry.book),
       grouping
     )
+
     const focusedGroup = groups.find((group) => group.id === activeGroupId)
+
     const members = focusedGroup
       ? new Set(focusedGroup.books.map((book) => book.id))
       : undefined
+
     const focusArrangement = focusedGroup
       ? makeFocusArrangement(
           active
@@ -736,6 +842,7 @@ async function createRuntime(
             }))
         )
       : undefined
+
     const arrangement = focusArrangement
       ? { targets: focusArrangement.targets, labels: [] as PileLabel[] }
       : makePileArrangement(
@@ -748,29 +855,36 @@ async function createRuntime(
           grouping,
           freeTargets
         )
+
     const now = simulationTime
+
     for (const [index, entry] of active.entries()) {
       entry.included = !members || members.has(entry.book.id)
+
       if (!entry.included) {
         parkBook(entry, index)
         continue
       }
+
       const destination = arrangement.targets.get(entry.book.id)
       entry.guide = undefined
       if (!destination) continue
       entry.homeScale = focusArrangement?.scale ?? 1
       entry.keepGroupedHome = entry.phase === 'scattering'
+
       entry.home.set(
         destination.position.x,
         destination.position.y,
         destination.position.z
       )
+
       entry.homeRotation.set(
         destination.rotation.x,
         destination.rotation.y,
         destination.rotation.z,
         destination.rotation.w
       )
+
       if (
         press?.entry === entry ||
         arrangementExempt.has(entry.book.id) ||
@@ -783,6 +897,7 @@ async function createRuntime(
           entry.phase !== 'returning')
       )
         continue
+
       if (entry.phase !== 'resting') {
         entry.body.setEnabled(true)
         entry.body.collider(0).setEnabled(true)
@@ -790,29 +905,37 @@ async function createRuntime(
         entry.phase = 'resting'
         entry.keepGroupedHome = false
       }
+
       animateBookScale(entry, entry.homeScale)
+
       entry.guide = createBookRearrangement(
         entry.body,
         destination,
         now,
         reducedMotion
       )
+
       entry.body.wakeUp()
     }
+
     pileLabels = arrangement.labels
+
     labelLayer.replaceChildren(
       ...pileLabels.map((label) => {
         const element = document.createElement('button')
         element.type = 'button'
         element.className = 'physics-pile-label'
         element.dataset.pileGroupId = label.id
+
         element.setAttribute(
           'aria-label',
           `View ${label.count} books in ${label.label}`
         )
+
         element.addEventListener('click', () =>
           callbacks.onGroupSelect(label.id)
         )
+
         const name = document.createElement('span')
         name.textContent = label.label
         const count = document.createElement('small')
@@ -821,23 +944,30 @@ async function createRuntime(
         return element
       })
     )
+
     projectLabels()
+
     if (!active.some((entry) => entry.book.id === focused && entry.included))
       focused = undefined
+
     setHover()
   }
+
   host.addEventListener('pointerdown', down)
   host.addEventListener('pointermove', move)
   host.addEventListener('pointerup', release)
   host.addEventListener('pointercancel', release)
   host.addEventListener('pointerleave', leave)
+
   function screenBounds(entry: PhysicalBook) {
     const box = new THREE.Box3().setFromObject(entry.mesh)
     const rect = renderer.domElement.getBoundingClientRect()
+
     let left = Infinity,
       top = Infinity,
       right = -Infinity,
       bottom = -Infinity
+
     for (const x of [box.min.x, box.max.x])
       for (const y of [box.min.y, box.max.y])
         for (const z of [box.min.z, box.max.z]) {
@@ -849,8 +979,10 @@ async function createRuntime(
           top = Math.min(top, py)
           bottom = Math.max(bottom, py)
         }
+
     return new DOMRect(left, top, right - left, bottom - top)
   }
+
   function advanceTransitions(now: number) {
     for (const entry of entries.slice()) {
       const progress = THREE.MathUtils.clamp(
@@ -858,6 +990,7 @@ async function createRuntime(
         0,
         1
       )
+
       if (entry.phase === 'dropping') {
         if (now >= entry.start) {
           entry.body.setEnabled(true)
@@ -873,14 +1006,18 @@ async function createRuntime(
           entry,
           THREE.MathUtils.lerp(entry.fromScale, entry.homeScale, ease(progress))
         )
+
         position.lerpVectors(entry.from, entry.home, ease(progress))
+
         rotation.slerpQuaternions(
           entry.fromRotation,
           entry.homeRotation,
           ease(progress)
         )
+
         entry.body.setNextKinematicTranslation(position)
         entry.body.setNextKinematicRotation(rotation)
+
         if (progress === 1) {
           entry.body.setTranslation(entry.home, true)
           entry.body.setRotation(entry.homeRotation, true)
@@ -894,6 +1031,7 @@ async function createRuntime(
         position.lerpVectors(entry.from, entry.parkingTarget!, ease(progress))
         entry.body.setNextKinematicTranslation(position)
         entry.body.setNextKinematicRotation(entry.fromRotation)
+
         if (progress === 1) {
           entry.body.setTranslation(position, true)
           entry.body.setLinvel({ x: 0, y: 0, z: 0 }, true)
@@ -906,6 +1044,7 @@ async function createRuntime(
         position.copy(entry.from)
         position.x -= 13 * ease(progress)
         entry.body.setNextKinematicTranslation(position)
+
         if (progress === 1) {
           scene.remove(entry.mesh)
           disposeBookMesh(entry.mesh)
@@ -918,15 +1057,19 @@ async function createRuntime(
         position.copy(entry.from)
         position.x -= 0.34 * smooth(extraction)
         position.lerp(pickupTarget, smooth(lift))
+
         rotation.slerpQuaternions(
           entry.fromRotation,
           pickupRotation,
           smooth(lift)
         )
+
         entry.body.setNextKinematicTranslation(position)
         entry.body.setNextKinematicRotation(rotation)
+
         if (progress > 0.43) {
           entry.body.collider(0).setEnabled(false)
+
           setBookScale(
             entry,
             THREE.MathUtils.lerp(
@@ -936,22 +1079,26 @@ async function createRuntime(
             )
           )
         }
+
         if (progress === 1) {
           entry.phase = 'selected'
           selected = entry.book.id
           entry.mesh.position.copy(position)
           entry.mesh.quaternion.copy(rotation)
           entry.mesh.updateMatrixWorld(true)
+
           host
             .querySelector<HTMLButtonElement>(
               `[data-physical-book-id="${entry.book.id}"]`
             )
             ?.focus({ preventScroll: true })
+
           callbacks.onSelect(entry.book, screenBounds(entry), true)
         }
       }
     }
   }
+
   function animate(now: number) {
     if (destroyed) return
     animationFrame = requestAnimationFrame(animate)
@@ -959,9 +1106,11 @@ async function createRuntime(
     const frameSeconds = Math.max(0, (now - previousTime) / 1000)
     accumulator = Math.min(0.1, accumulator + frameSeconds)
     previousTime = now
+
     while (accumulator >= PHYSICS_STEP) {
       simulationTime += PHYSICS_STEP
       advanceTransitions(now - accumulator * 1000 + PHYSICS_STEP * 1000)
+
       for (const entry of entries) {
         if (entry.scaling) {
           const progress = THREE.MathUtils.clamp(
@@ -969,6 +1118,7 @@ async function createRuntime(
             0,
             1
           )
+
           setBookScale(
             entry,
             THREE.MathUtils.lerp(
@@ -977,61 +1127,77 @@ async function createRuntime(
               smooth(progress)
             )
           )
+
           if (progress === 1) entry.scaling = undefined
         }
+
         if (entry.guide) {
           if (applyBookRearrangement(entry.body, entry.guide, simulationTime))
             continue
+
           entry.guide = undefined
         }
+
         if (
           !entry.body.isEnabled() ||
           !entry.body.isDynamic() ||
           entry.phase === 'dropping'
         )
           continue
+
         entry.body.resetForces(false)
         entry.body.resetTorques(false)
         const held = press?.entry === entry && press.drag
         if (held && press) applyHeldBookTorque(entry.body, press.orientation)
         const limitX = mobile && requestedGrouping === 'free' ? 2.65 : 3.85
+
         applyPileBounds(
           entry.body,
           entry.dimensions,
           limitX,
           activeGroupId ? 2.3 : undefined
         )
+
         if (held && press?.target)
           applyBookDrag(entry.body, press.target, now / 1000 - accumulator)
       }
+
       impacts.beforeStep()
       world.step(impacts.queue)
       impacts.afterStep()
       accumulator -= PHYSICS_STEP
     }
+
     impacts.flush(now, callbacks.onImpact)
+
     for (const entry of entries) {
       if (entry.phase === 'selected' || entry.phase === 'parked') continue
+
       const point = entry.body.translation(),
         quaternion = entry.body.rotation()
+
       entry.mesh.position.set(point.x, point.y, point.z)
+
       entry.mesh.quaternion.set(
         quaternion.x,
         quaternion.y,
         quaternion.z,
         quaternion.w
       )
+
       if (point.y < -3 && entry.phase === 'resting') {
         entry.body.setTranslation(entry.home, true)
         entry.body.setLinvel({ x: 0, y: 0, z: 0 }, true)
         entry.body.setAngvel({ x: 0, y: 0, z: 0 }, true)
       }
     }
+
     const activeBook =
       press?.entry ??
       entries.find(
         (entry) => entry.phase === 'scattering' || entry.phase === 'pickup'
       )
+
     const highlighted =
       activeBook ??
       entries.find(
@@ -1040,12 +1206,16 @@ async function createRuntime(
           entry.phase === 'resting' &&
           entry.included
       )
+
     if (activeBook) outlinedBook = activeBook
     const targetOpacity = activeBook ? 1 : 0
+
     const fade = reducedMotion
       ? 1
       : 1 - Math.exp(-frameSeconds / (activeBook ? 0.045 : 0.07))
+
     selectionOpacity += (targetOpacity - selectionOpacity) * fade
+
     if (
       outlinedBook &&
       outlinedBook.included &&
@@ -1058,39 +1228,50 @@ async function createRuntime(
         selectionOpacity
       )
     } else selectionGlow.mesh.visible = false
+
     if (!activeBook && selectionOpacity < 0.001) outlinedBook = undefined
+
     focusPool.material.opacity +=
       ((highlighted ? 0.9 : 0) - focusPool.material.opacity) * 0.18
+
     if (highlighted) {
       focusPool.position.set(
         highlighted.mesh.position.x,
         0.007,
         highlighted.mesh.position.z
       )
+
       focusPool.scale.set(
         highlighted.dimensions.width * highlighted.scale * 2.15,
         highlighted.dimensions.depth * highlighted.scale * 1.55,
         1
       )
+
       focusPool.rotation.z = -new THREE.Euler().setFromQuaternion(
         highlighted.mesh.quaternion,
         'YXZ'
       ).y
     }
+
     renderer.render(scene, camera)
   }
+
   function releasePreparedBooks() {
     if (!prepared || !startRequested || destroyed) return
     const now = performance.now()
+
     if (!started) {
       started = true
       previousTime = now
       accumulator = 0
+
       world.forEachRigidBody((body) => {
         if (body.isFixed()) body.setEnabled(true)
       })
     }
+
     const waiting = entries.filter((entry) => entry.phase === 'prepared')
+
     for (const entry of waiting) {
       // The entry screen may stay open through a viewport change. Recalculate
       // the hidden spawn poses against the camera used at the actual start.
@@ -1100,12 +1281,15 @@ async function createRuntime(
         mobile,
         entry.dimensions
       )
+
       entry.home.set(
         drop.position.x,
         entry.dimensions.height / 2 + 0.4,
         drop.position.z
       )
+
       entry.homeRotation.copy(drop.rotation)
+
       entry.from.copy(
         offscreenDropPosition(
           camera,
@@ -1114,6 +1298,7 @@ async function createRuntime(
           new THREE.Vector3(drop.position.x, drop.position.y, drop.position.z)
         )
       )
+
       entry.fromRotation.copy(entry.homeRotation)
       entry.body.setTranslation(entry.from, false)
       entry.body.setRotation(entry.homeRotation, false)
@@ -1122,10 +1307,13 @@ async function createRuntime(
       entry.start = now + 80 + drop.delayMs
       entry.phase = 'dropping'
     }
+
     resetMoundMemory(true)
     if (requestedGrouping !== 'free') arrange(requestedGrouping, activeGroupId)
   }
+
   animationFrame = requestAnimationFrame(animate)
+
   return {
     async setBooks(books) {
       const current = ++batch
@@ -1142,6 +1330,7 @@ async function createRuntime(
       host.classList.remove('is-dragging')
       pileLabels = []
       labelLayer.replaceChildren()
+
       for (const entry of entries) {
         if (entry.phase === 'leaving') continue
         entry.guide = undefined
@@ -1150,13 +1339,17 @@ async function createRuntime(
         entry.from.copy(entry.mesh.position)
         entry.start = performance.now() + entry.order * (reducedMotion ? 0 : 25)
         entry.duration = reducedMotion ? 100 : 300
+
         entry.body.setBodyType(
           physics.RigidBodyType.KinematicPositionBased,
           true
         )
+
         entry.body.collider(0).setEnabled(false)
       }
+
       let loaded: Awaited<ReturnType<typeof prepareBookMeshes>>
+
       try {
         loaded = await prepareBookMeshes(
           books,
@@ -1167,29 +1360,35 @@ async function createRuntime(
         if (destroyed || current !== batch) return
         throw err
       }
+
       if (destroyed || current !== batch) {
         loaded.forEach(({ mesh }) => disposeBookMesh(mesh))
         return
       }
+
       loaded.forEach(({ mesh, dimensions }, index) => {
         const drop = getPileDrop(index, loaded.length, mobile, dimensions)
+
         const home = new THREE.Vector3(
           drop.position.x,
           dimensions.height / 2 + 0.4,
           drop.position.z
         )
+
         const homeRotation = new THREE.Quaternion(
           drop.rotation.x,
           drop.rotation.y,
           drop.rotation.z,
           drop.rotation.w
         )
+
         const from = offscreenDropPosition(
           camera,
           dimensions,
           homeRotation,
           new THREE.Vector3(drop.position.x, drop.position.y, drop.position.z)
         )
+
         const body = makeBookBody(physics, world, dimensions, from)
         impacts.track(body)
         body.setRotation(drop.rotation, true)
@@ -1198,6 +1397,7 @@ async function createRuntime(
         mesh.quaternion.copy(homeRotation)
         mesh.visible = false
         scene.add(mesh)
+
         entries.push({
           book: books[index]!,
           mesh,
@@ -1217,48 +1417,60 @@ async function createRuntime(
           duration: 1
         })
       })
+
       // Upload covers and material textures while every prepared book stays
       // hidden, so the first falling books do not trigger those GPU uploads.
       const textures = new Set<THREE.Texture>()
+
       for (const { mesh } of loaded)
         mesh.traverse((object) => {
           if (!(object instanceof THREE.Mesh)) return
+
           const materials = Array.isArray(object.material)
             ? object.material
             : [object.material]
+
           for (const material of materials) {
             if (!(material instanceof THREE.MeshStandardMaterial)) continue
             if (material.map) textures.add(material.map)
             if (material.bumpMap) textures.add(material.bumpMap)
           }
         })
+
       textures.forEach((texture) => renderer.initTexture(texture))
       renderer.initTexture(glowTexture)
       renderer.compile(scene, camera)
       // Exercise the first draw offscreen as well: this uploads geometry and
       // initializes the shadow programs without exposing or activating books.
       const warmup = new THREE.WebGLRenderTarget(1, 1)
-      const culling = new Map<THREE.Mesh, boolean>()
+      const culling = new Map<THREE.Object3D, boolean>()
+
       try {
         renderer.setRenderTarget(warmup)
+
         for (const { mesh } of loaded) {
           mesh.visible = true
+
           mesh.traverse((object) => {
             if (!(object instanceof THREE.Mesh)) return
             culling.set(object, object.frustumCulled)
             object.frustumCulled = false
           })
         }
+
         renderer.render(scene, camera)
         renderer.getContext().finish()
       } finally {
         for (const { mesh } of loaded) mesh.visible = false
+
         culling.forEach((value, mesh) => {
           mesh.frustumCulled = value
         })
+
         renderer.setRenderTarget(null)
         warmup.dispose()
       }
+
       prepared = true
       callbacks.onReady()
       releasePreparedBooks()
@@ -1278,6 +1490,7 @@ async function createRuntime(
     },
     select(id) {
       selected = id
+
       for (const entry of entries) {
         if (entry.book.id === id && entry.phase === 'selected')
           entry.mesh.visible = false
@@ -1326,14 +1539,18 @@ async function createRuntime(
 export default function TableScene(props: SceneProps) {
   const stage = useRef<HTMLDivElement>(null),
     frame = useRef<HTMLDivElement>(null)
+
   const runtime = useRef<Runtime | null>(null),
     latest = useRef(props)
+
   useLayoutEffect(() => {
     latest.current = props
   }, [props])
+
   const [hovered, setHovered] = useState<LibraryBook | null>(null)
   const [ready, setReady] = useState(false)
   const batchKey = props.books.map((book) => book.id).join('|')
+
   const visibleBooks = useMemo(
     () =>
       props.activeGroupId
@@ -1343,8 +1560,10 @@ export default function TableScene(props: SceneProps) {
         : props.books,
     [props.books, props.grouping, props.activeGroupId]
   )
+
   useEffect(() => {
     let cancelled = false
+
     void createRuntime(stage.current!, frame.current!, {
       onSelect: (...args) => latest.current.onSelect(...args),
       onHover: setHovered,
@@ -1360,12 +1579,15 @@ export default function TableScene(props: SceneProps) {
           instance.destroy()
           return
         }
+
         runtime.current = instance
         instance.setFire(latest.current.fire !== false)
+
         instance.arrange(
           latest.current.grouping ?? 'free',
           latest.current.activeGroupId
         )
+
         if (latest.current.started) instance.start()
         return instance.setBooks(latest.current.books)
       })
@@ -1376,16 +1598,19 @@ export default function TableScene(props: SceneProps) {
         runtime.current = null
         latest.current.onError?.()
       })
+
     return () => {
       cancelled = true
       runtime.current?.destroy()
       runtime.current = null
     }
   }, [])
+
   useEffect(() => {
     const instance = runtime.current
     if (!instance) return
     setReady(false)
+
     void instance.setBooks(latest.current.books).catch((err: unknown) => {
       if (runtime.current !== instance) return
       console.error('Unable to prepare the reading table', err)
@@ -1394,18 +1619,23 @@ export default function TableScene(props: SceneProps) {
       latest.current.onError?.()
     })
   }, [batchKey])
+
   useEffect(() => {
     if (props.started) runtime.current?.start()
   }, [props.started])
+
   useEffect(() => {
     runtime.current?.select(props.selectedId)
   }, [props.selectedId])
+
   useEffect(() => {
     runtime.current?.setFire(props.fire !== false)
   }, [props.fire])
+
   useEffect(() => {
     runtime.current?.arrange(props.grouping ?? 'free', props.activeGroupId)
   }, [props.grouping, props.activeGroupId])
+
   return (
     <div
       className='physics-room'

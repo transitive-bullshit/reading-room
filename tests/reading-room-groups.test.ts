@@ -19,6 +19,7 @@ function book(id: string, changes: Partial<LibraryBook> = {}): LibraryBook {
 
 void test('each grouping keeps every original book exactly once and leaves metadata untouched', () => {
   const before = JSON.stringify(library.books)
+
   for (const mode of [
     'free',
     'genre',
@@ -34,6 +35,7 @@ void test('each grouping keeps every original book exactly once and leaves metad
     assert.ok(result.every((entry) => library.books.includes(entry)))
     assert.deepEqual(groups, buildPileGroups(library.books, mode))
   }
+
   assert.equal(JSON.stringify(library.books), before)
   assert.deepEqual(buildPileGroups([], 'published'), [])
 })
@@ -81,16 +83,20 @@ void test('author grouping ignores narrators and joins aliases only with an iden
       ]
     })
   ]
+
   const groups = buildPileGroups(entries, 'author')
   assert.equal(groups.length, 2)
+
   assert.deepEqual(
     groups.find((group) => group.books.length === 2)?.books,
     entries.slice(0, 2)
   )
+
   assert.deepEqual(
     groups.find((group) => group.books.length === 1)?.books,
     entries.slice(2)
   )
+
   assert.ok(
     groups.every((group) => !/Reader Voice|Artist Name/.test(group.label))
   )
@@ -100,12 +106,15 @@ void test('the featured author piles stay balanced and keep the most prolific au
   const entries = getFeaturedBooks(library.books)
   const groups = buildPileGroups(entries, 'author')
   assert.equal(groups.length, 6)
+
   assert.ok(
     groups.every((group) => group.books.length >= 6 && group.books.length <= 8)
   )
+
   const hamilton = groups.find((group) => group.label === 'Peter F. Hamilton')
   assert.ok(hamilton)
   assert.equal(hamilton.books.length, 7)
+
   assert.ok(
     hamilton.books.every((entry) => entry.authors.includes('Peter F. Hamilton'))
   )
@@ -117,25 +126,30 @@ void test('publication piles use first publication, fall back to edition, and ne
     precision: 'year' as const,
     sourceText: String(year)
   })
+
   const entries = Array.from({ length: 24 }, (_, index) =>
     book(String(index), {
       firstPublished: index % 2 ? null : date(1980 + Math.floor(index / 3)),
       editionPublished: date(1980 + Math.floor(index / 3))
     })
   )
+
   entries.push(
     book('first-before-edition', {
       firstPublished: date(1818),
       editionPublished: date(2015)
     })
   )
+
   entries.push(
     book('unknown', { firstPublished: null, editionPublished: null })
   )
+
   const groups = buildPileGroups(entries, 'published')
   assert.equal(groups.length, 6)
   assert.equal(groups[0]!.books[0]!.id, 'first-before-edition')
   assert.equal(groups.at(-1)!.label, 'Date unknown')
+
   const years = groups
     .slice(0, -1)
     .map((group) =>
@@ -143,8 +157,10 @@ void test('publication piles use first publication, fall back to edition, and ne
         Number((entry.firstPublished ?? entry.editionPublished)!.value)
       )
     )
+
   for (let index = 1; index < years.length; index++)
     assert.ok(Math.max(...years[index - 1]!) < Math.min(...years[index]!))
+
   assert.deepEqual(
     years.flat(),
     years.flat().sort((a, b) => a - b)
@@ -163,33 +179,41 @@ void test('specific genres take priority over format shelves without changing so
     ),
     book('general', { genres: ['Audiobook', 'Fiction'] })
   ]
+
   const groups = buildPileGroups(entries, 'genre')
+
   const labels = new Map(
     groups.flatMap((group) =>
       group.books.map((entry) => [entry.id, group.label])
     )
   )
+
   assert.equal(labels.get('litrpg'), 'LitRPG')
   assert.equal(labels.get('space'), 'Space opera')
   assert.equal(labels.get('military'), 'Military fiction')
+
   for (const genre of ['High Fantasy', 'Epic Fantasy', 'Urban Fantasy'])
     assert.equal(labels.get(genre), 'Fantasy')
+
   assert.equal(labels.get('general'), 'Other stories')
 })
 
 void test('five curated discovery-led titles move to science fiction while galactic sagas remain space opera', () => {
   const entries = getFeaturedBooks(library.books)
   const before = JSON.stringify(entries)
+
   const labels = new Map(
     buildPileGroups(entries, 'genre').flatMap((group) =>
       group.books.map((entry) => [entry.id, group.label])
     )
   )
+
   const moved = entries.filter(
     (entry) =>
       entry.genres.includes('Space Opera') &&
       labels.get(entry.id) === 'Science fiction'
   )
+
   assert.deepEqual(
     new Set(moved.map((entry) => entry.id)),
     new Set([
@@ -200,6 +224,7 @@ void test('five curated discovery-led titles move to science fiction while galac
       '32109569' // We Are Legion
     ])
   )
+
   // A Hard Science Fiction shelf alone must not move these galactic sagas.
   assert.equal(labels.get('1126719'), 'Space opera') // House of Suns
   assert.equal(labels.get('50154683'), 'Space opera') // The Saints of Salvation
@@ -217,24 +242,29 @@ void test('the entire Red Rising saga is curated as Fantasy without changing imp
     '29226553',
     '61755286'
   ]
+
   const saga = sagaIds.map((id) =>
     library.books.find((book) => book.id === id)!
   )
+
   const originalGenres = saga.map((book) => [...book.genres])
   const groups = buildPileGroups(saga, 'genre')
 
   assert.equal(groups.length, 1)
   assert.equal(groups[0]!.label, 'Fantasy')
   assert.deepEqual(groups[0]!.books, saga)
+
   assert.deepEqual(
     saga.map((book) => book.genres),
     originalGenres
   )
+
   assert.ok(saga.every((book) => book.genres.includes('Science Fiction')))
 })
 
 void test('the featured table has separate fantasy and science-fiction piles with the curated memberships', () => {
   const groups = buildPileGroups(getFeaturedBooks(library.books), 'genre')
+
   assert.deepEqual(
     Object.fromEntries(
       groups.map((group) => [group.label, group.books.length])
@@ -248,6 +278,7 @@ void test('the featured table has separate fantasy and science-fiction piles wit
       'Space opera': 12
     }
   )
+
   const fantasy = groups.find((group) => group.label === 'Fantasy')!
   assert.ok(fantasy.books.some((entry) => entry.id === '36681361')) // Jade City
   const lostMetal = library.books.find((entry) => entry.id === '23947089')!

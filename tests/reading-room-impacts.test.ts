@@ -17,10 +17,12 @@ async function setup(t: TestContext) {
   const impacts = createBookImpacts(physics, world)
   const sounds: (BookImpact & { time: number })[] = []
   let time = 0
+
   t.after(() => {
     impacts.dispose()
     world.free()
   })
+
   return {
     world,
     sounds,
@@ -30,6 +32,7 @@ async function setup(t: TestContext) {
         y,
         z: 0
       })
+
       impacts.track(body)
       return body
     },
@@ -39,6 +42,7 @@ async function setup(t: TestContext) {
         world.step(impacts.queue)
         impacts.afterStep()
         time += PHYSICS_STEP * 1000
+
         if (i % 2 === 0)
           impacts.flush(time, (impact) => sounds.push({ ...impact, time }))
       }
@@ -56,6 +60,7 @@ await test('a landing makes a table sound, while a settled book stays quiet', as
   assert.ok(sim.sounds.every((sound) => sound.pan < 0))
   const settledCount = sim.sounds.length
   sim.advance(4)
+
   assert.equal(
     sim.sounds.length,
     settledCount,
@@ -74,6 +79,7 @@ await test('books colliding in the air make book sounds without table sounds', a
   sim.advance(1)
   assert.ok(sim.sounds.length > 0)
   assert.ok(sim.sounds.every((sound) => sound.kind === 'book'))
+
   assert.ok(
     sim.sounds.every((sound) => sound.strength > 0 && sound.strength <= 1)
   )
@@ -82,9 +88,11 @@ await test('books colliding in the air make book sounds without table sounds', a
 await test('a supported stack and gentle tabletop sliding do not chatter', async (t) => {
   const sim = await setup(t)
   const height = bookDimensions(0.67, 500).height
+
   const books = Array.from({ length: 12 }, (_, i) =>
     sim.book(0, height * (i + 0.5) + 0.05)
   )
+
   sim.advance(6)
   sim.sounds.length = 0
   sim.advance(3)

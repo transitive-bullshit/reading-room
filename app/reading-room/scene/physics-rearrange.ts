@@ -71,13 +71,17 @@ export function makePileArrangement(
   const targets = new Map<string, PileTarget>()
   const labels: PileLabel[] = []
   const byId = new Map(books.map((book) => [book.id, book]))
+
   if (grouping === 'free') {
     if (!moundTargets)
       throw new Error('Remember the natural pile before arranging Free')
+
     for (const book of books) {
       const destination = moundTargets.get(book.id)
+
       if (!destination)
         throw new Error('The remembered pile is missing book ' + book.id)
+
       targets.set(book.id, {
         position: { ...destination.position },
         rotation: { ...destination.rotation },
@@ -85,10 +89,13 @@ export function makePileArrangement(
         mound: true
       })
     }
+
     return { targets, labels }
   }
+
   const rows = groups.length > 3 ? 2 : 1
   const columns = Math.ceil(groups.length / rows)
+
   groups.forEach((group, groupIndex) => {
     // Publication uses vertical pairs: both left piles precede the middle pair,
     // which precedes the right pair. Other modes read across each table row.
@@ -96,14 +103,17 @@ export function makePileArrangement(
       grouping === 'published'
         ? Math.floor(groupIndex / rows)
         : groupIndex % columns
+
     const row =
       grouping === 'published'
         ? groupIndex % rows
         : Math.floor(groupIndex / columns)
+
     const center = {
       x: (column - (columns - 1) / 2) * 3.05,
       z: rows === 1 ? 0 : row === 0 ? -1.32 : 1.32
     }
+
     const members = group.books
       .map((book) => byId.get(book.id))
       .filter((book): book is RearrangeBook => Boolean(book))
@@ -111,10 +121,13 @@ export function makePileArrangement(
         // A square audiobook cover makes a stable bridge above both stacks.
         const wide =
           Number(a.dimensions.width > 1.5) - Number(b.dimensions.width > 1.5)
+
         return wide || b.body.translation().y - a.body.translation().y
       })
+
     const heights = [0.008, 0.008]
     const twoStacks = members.length >= 5
+
     const laneOffset =
       Math.max(
         1.4,
@@ -122,6 +135,7 @@ export function makePileArrangement(
           .filter((book) => book.dimensions.width <= 1.5)
           .map((book) => {
             const yaw = Math.abs(variation(book.id) * 0.04)
+
             return (
               book.dimensions.width * Math.cos(yaw) +
               book.dimensions.depth * Math.sin(yaw) +
@@ -129,11 +143,13 @@ export function makePileArrangement(
             )
           })
       ) / 2
+
     members.forEach((book, index) => {
       const lane = heights[0]! <= heights[1]! ? 0 : 1
       const bridge = book.dimensions.width > 1.5
       const base = bridge ? Math.max(...heights) : heights[lane]!
       const yaw = variation(book.id) * 0.04
+
       targets.set(book.id, {
         position: {
           x:
@@ -149,10 +165,13 @@ export function makePileArrangement(
         rotation: { x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) },
         delayMs: index * 18 + groupIndex * 20
       })
+
       const next = base + book.dimensions.height + 0.004
+
       if (bridge || !twoStacks) heights.fill(next)
       else heights[lane] = next
     })
+
     labels.push({
       id: group.id,
       label: group.label,
@@ -164,6 +183,7 @@ export function makePileArrangement(
       }
     })
   })
+
   return { targets, labels }
 }
 
@@ -179,20 +199,24 @@ export function createBookRearrangement(
   const velocity = { ...body.linvel() }
   const fromRotation = { ...body.rotation() }
   const mound = destination.mound === true
+
   const target = {
     ...destination.position,
     // Preserve the whole mound's contact arrangement, then let gravity give it
     // a small final settle after the guide releases every book together.
     y: destination.position.y + (mound ? MOUND_RELEASE_HEIGHT : 0.055)
   }
+
   const liftHeight = Math.max(
     from.y +
       (mound || interrupted || from.y > 4 ? 0 : reducedMotion ? 0.16 : 0.8),
     target.y + (mound ? 0 : reducedMotion ? 0.18 : 0.8)
   )
+
   body.resetForces(true)
   body.resetTorques(true)
   body.setBodyType(RigidBodyType.KinematicPositionBased, true)
+
   return {
     // The low mound arrives together, so no moving collider sweeps through
     // books that have already been released into the new foundation.
@@ -227,13 +251,16 @@ function sampleSegment(
 ) {
   const t = Math.max(0, Math.min(1, elapsed / duration))
   const position = { x: 0, y: 0, z: 0 }
+
   for (const axis of ['x', 'y', 'z'] as const) {
     const distance = to[axis] - from[axis]
+
     position[axis] =
       from[axis] +
       distance * t * t * (3 - 2 * t) +
       initialVelocity[axis] * duration * t * (1 - t) ** 2
   }
+
   return position
 }
 
@@ -254,18 +281,22 @@ export function applyBookRearrangement(
   const elapsed = (now - guide.start) / guide.durationScale
   if (elapsed < 0) return true
   const liftSeconds = guide.liftSeconds
+
   if (guide.mound && elapsed >= MOUND_SECONDS + MOUND_SETTLE_SECONDS) {
     cancelBookRearrangement(body)
     body.setLinvel({ x: 0, y: 0, z: 0 }, true)
     body.setAngvel({ x: 0, y: 0, z: 0 }, true)
     return false
   }
+
   if (elapsed >= liftSeconds + GLIDE_SECONDS + LOWER_SECONDS + SETTLE_SECONDS) {
     cancelBookRearrangement(body)
     return false
   }
+
   const zero = { x: 0, y: 0, z: 0 }
   let position
+
   if (guide.mound) {
     // Re-form close to the table instead of taking every book up to a shared
     // drop height. A shallow arc clears the old stack without a lift phase.
@@ -274,12 +305,15 @@ export function applyBookRearrangement(
       guide.velocity.y,
       guide.velocity.z
     )
+
     const carry = Math.min(1, 0.7 / Math.max(0.001, speed))
+
     const velocity = {
       x: guide.velocity.x * carry,
       y: guide.velocity.y * carry,
       z: guide.velocity.z * carry
     }
+
     position = sampleSegment(
       guide.from,
       guide.target,
@@ -287,6 +321,7 @@ export function applyBookRearrangement(
       elapsed * guide.durationScale,
       MOUND_SECONDS * guide.durationScale
     )
+
     const progress = Math.min(1, elapsed / MOUND_SECONDS)
     position.y += Math.sin(progress * Math.PI) ** 2 * 0.16
   } else if (elapsed < liftSeconds)
@@ -314,27 +349,33 @@ export function applyBookRearrangement(
       LOWER_SECONDS * guide.durationScale
     )
   else position = guide.target
+
   body.setNextKinematicTranslation(position)
+
   const progress = Math.min(
     1,
     elapsed / (guide.mound ? MOUND_SECONDS : liftSeconds + GLIDE_SECONDS + 0.25)
   )
+
   currentRotation.set(
     guide.fromRotation.x,
     guide.fromRotation.y,
     guide.fromRotation.z,
     guide.fromRotation.w
   )
+
   targetRotation.set(
     guide.rotation.x,
     guide.rotation.y,
     guide.rotation.z,
     guide.rotation.w
   )
+
   currentRotation.slerp(
     targetRotation,
     progress * progress * (3 - 2 * progress)
   )
+
   body.setNextKinematicRotation(currentRotation)
   return true
 }

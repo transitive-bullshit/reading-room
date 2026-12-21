@@ -13,11 +13,13 @@ export function BookCover({ book }: { book: LibraryBook }) {
 
   async function revealOriginal(image: HTMLImageElement) {
     const source = image.currentSrc || image.src
+
     try {
       await image.decode()
     } catch {
       return
     }
+
     // A late decode must not reveal a different book or a replaced source.
     if (
       originalRef.current === image &&
