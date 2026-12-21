@@ -35,7 +35,7 @@
     "three": "^0.185.1"
   },
   "devDependencies": {
-    "@fisch0920/config": "^3.0.0",
+    "@fisch0920/config": "^3.0.1",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
