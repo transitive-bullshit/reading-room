@@ -74,12 +74,14 @@ function playBuffer(
   panner.pan.value = pan
   source.connect(gain).connect(panner)
   panner.connect(graph.soundGain)
+
   const voice: Voice = {
     source,
     nodes: [source, gain, panner],
     kind,
     endsAt: time + buffer.duration / rate
   }
+
   graph.voices.add(voice)
   source.onended = () => finishVoice(graph, voice)
   source.start(time)
@@ -129,21 +131,26 @@ export function createRoomAudio(): RoomAudio {
   let impactsLoading: Promise<void> | undefined
   let unlocking: Promise<void> | undefined
   const audioRequest = new AbortController()
+
   const remaining = {
     table: [] as string[],
     book: [] as string[]
   }
+
   const recent = { table: [] as string[], book: [] as string[] }
 
   function ensureGraph() {
     if (disposed || typeof window === 'undefined') return
     if (graph) return graph
+
     const AudioContextClass =
       window.AudioContext ??
       (window as Window & { webkitAudioContext?: typeof AudioContext })
         .webkitAudioContext
+
     if (!AudioContextClass) return
     let context: AudioContext | undefined
+
     try {
       context = new AudioContextClass({ latencyHint: 'interactive' })
       graph = createGraph(context)
@@ -157,6 +164,7 @@ export function createRoomAudio(): RoomAudio {
   function waitForAudio(pending: Promise<unknown>) {
     return new Promise<void>((resolve, reject) => {
       let settled = false
+
       const finish = (complete: () => void) => {
         if (settled) return
         settled = true
@@ -164,14 +172,18 @@ export function createRoomAudio(): RoomAudio {
         audioRequest.signal.removeEventListener('abort', aborted)
         complete()
       }
+
       const aborted = () =>
         finish(() => reject(new Error('Audio owner disposed')))
+
       const timer = setTimeout(
         () => finish(() => reject(new Error('Audio readiness timed out'))),
         AUDIO_READY_TIMEOUT_MS
       )
+
       audioRequest.signal.addEventListener('abort', aborted, { once: true })
       if (audioRequest.signal.aborted) aborted()
+
       pending.then(
         () => finish(resolve),
         (err: unknown) => finish(() => reject(err))
@@ -182,17 +194,21 @@ export function createRoomAudio(): RoomAudio {
   function nextImpactBuffer(kind: BookImpact['kind']) {
     if (!graph) return
     const currentGraph = graph
+
     const available = BOOK_IMPACT_SAMPLES[kind].filter((url) =>
       currentGraph.buffers.has(url)
     )
+
     if (!available.length) return
     if (!remaining[kind].length) remaining[kind] = [...available]
     const bag = remaining[kind]
     // Draw without replacement. Avoid recent takes across bag boundaries too;
     // desk/book draws have independent histories even when collisions interleave.
     let choices = bag.filter((url) => !recent[kind].includes(url))
+
     if (!choices.length)
       choices = bag.filter((url) => url !== recent[kind].at(-1))
+
     if (!choices.length) choices = bag
     const url = choices[Math.floor(Math.random() * choices.length)]!
     bag.splice(bag.indexOf(url), 1)
@@ -206,12 +222,15 @@ export function createRoomAudio(): RoomAudio {
     if (!graph || disposed || !audioEnabled) return Promise.resolve()
     if (impactsLoading) return impactsLoading
     const currentGraph = graph
+
     const missing = Object.values(BOOK_IMPACT_SAMPLES)
       .flat()
       .filter((url) => !currentGraph.buffers.has(url))
+
     if (!missing.length) return Promise.resolve()
     const request = new AbortController()
     const { signal } = request
+
     impactsLoading = waitForAudio(
       Promise.allSettled(
         missing.map(async (url) => {
@@ -220,6 +239,7 @@ export function createRoomAudio(): RoomAudio {
           const encoded = await response.arrayBuffer()
           if (disposed || signal.aborted) return
           const buffer = await currentGraph.context.decodeAudioData(encoded)
+
           if (!disposed && !signal.aborted && graph === currentGraph)
             currentGraph.buffers.set(url, buffer)
         })
@@ -234,6 +254,7 @@ export function createRoomAudio(): RoomAudio {
         // fetch, decode, or replay stale hits after loading eventually finishes.
         impactsLoading = undefined
       })
+
     return impactsLoading
   }
 
@@ -247,6 +268,7 @@ export function createRoomAudio(): RoomAudio {
       graph.context.state !== 'running'
     )
       return
+
     const currentGraph = graph
     const source = currentGraph.context.createBufferSource()
     source.buffer = currentGraph.musicBuffer!
@@ -258,25 +280,31 @@ export function createRoomAudio(): RoomAudio {
     const now = currentGraph.context.currentTime
     currentGraph.musicGain.gain.cancelScheduledValues(now)
     currentGraph.musicGain.gain.setValueAtTime(0, now)
+
     currentGraph.musicGain.gain.setTargetAtTime(
       ambientEnabled ? MUSIC_LEVEL : 0,
       now,
       0.3
     )
+
     source.start()
   }
 
   function loadMusic(): Promise<void> {
     if (!graph || disposed || !audioEnabled || !ambientEnabled)
       return Promise.resolve()
+
     if (musicLoading) return musicLoading
+
     if (graph.musicBuffer) {
       startMusic()
       return Promise.resolve()
     }
+
     const currentGraph = graph
     const request = new AbortController()
     const { signal } = request
+
     musicLoading = waitForAudio(
       (async () => {
         const response = await fetch(MUSIC_URL, { signal })
@@ -287,6 +315,7 @@ export function createRoomAudio(): RoomAudio {
         // The audio graph resamples the prepared buffer during playback.
         const decoder = new OfflineAudioContext(2, 1, MUSIC_SAMPLE_RATE)
         const buffer = await decoder.decodeAudioData(encoded)
+
         if (!disposed && !signal.aborted && graph === currentGraph)
           currentGraph.musicBuffer = buffer
       })()
@@ -300,6 +329,7 @@ export function createRoomAudio(): RoomAudio {
         request.abort()
         musicLoading = undefined
       })
+
     return musicLoading
   }
 
@@ -314,6 +344,7 @@ export function createRoomAudio(): RoomAudio {
       if (!currentGraph) return Promise.resolve()
       if (unlocking) return unlocking
       let resumed: Promise<void>
+
       try {
         // Keep resume in the entry click's call stack, before any loading await.
         resumed =
@@ -323,6 +354,7 @@ export function createRoomAudio(): RoomAudio {
       } catch {
         return Promise.resolve()
       }
+
       unlocking = Promise.all([
         waitForAudio(resumed),
         loadImpacts(),
@@ -335,13 +367,16 @@ export function createRoomAudio(): RoomAudio {
             currentGraph.context.state !== 'running'
           )
             return
+
           entered = true
+
           setLevel(
             currentGraph.musicGain.gain,
             ambientEnabled ? MUSIC_LEVEL : 0,
             currentGraph.context.currentTime,
             0.3
           )
+
           startMusic()
         })
         .catch(() => {
@@ -350,18 +385,21 @@ export function createRoomAudio(): RoomAudio {
         .finally(() => {
           unlocking = undefined
         })
+
       return unlocking
     },
 
     setAudioEnabled(enabled) {
       audioEnabled = enabled
       if (!graph || disposed) return
+
       setLevel(
         graph.master.gain,
         enabled ? MASTER_LEVEL : 0,
         graph.context.currentTime,
         0.025
       )
+
       if (enabled) {
         void loadImpacts()
         void loadMusic()
@@ -371,12 +409,14 @@ export function createRoomAudio(): RoomAudio {
     setAmbientEnabled(enabled) {
       ambientEnabled = enabled
       if (!graph || disposed) return
+
       setLevel(
         graph.musicGain.gain,
         enabled ? MUSIC_LEVEL : 0,
         graph.context.currentTime,
         enabled ? 0.2 : 0.04
       )
+
       if (enabled) void loadMusic()
     },
 
@@ -389,18 +429,22 @@ export function createRoomAudio(): RoomAudio {
         graph.context.state !== 'running'
       )
         return
+
       const amount = clamp(strength, 0, 1)
       if (amount < 0.025) return
       // Thin quiet contacts before drawing a take, preserving the shuffle bag.
       if (kind === 'book' && Math.random() >= BOOK_IMPACT_CHANCE) return
       const now = graph.context.currentTime
       let bookVoices = 0
+
       for (const voice of graph.voices) {
         // The audio clock stays accurate when a busy frame delays onended.
         if (voice.endsAt <= now) finishVoice(graph, voice)
         else if (voice.kind === 'book') bookVoices++
       }
+
       if (graph.voices.size >= MAX_IMPACT_VOICES) return
+
       // Keep quiet contacts sparse and leave a slot for a clear table landing.
       if (
         kind === 'book' &&
@@ -408,8 +452,10 @@ export function createRoomAudio(): RoomAudio {
           graph.voices.size >= MAX_IMPACT_VOICES - 1)
       )
         return
+
       const buffer = nextImpactBuffer(kind)
       if (!buffer) return
+
       playBuffer(
         graph,
         buffer,
@@ -434,12 +480,14 @@ export function createRoomAudio(): RoomAudio {
       graph.musicSource?.disconnect()
       if (graph.musicSource) graph.musicSource.buffer = null
       graph.musicBuffer = undefined
+
       for (const voice of graph.voices) {
         voice.source.onended = null
         voice.source.stop()
         voice.source.buffer = null
         for (const node of voice.nodes) node.disconnect()
       }
+
       for (const node of graph.nodes) node.disconnect()
       graph.voices.clear()
       graph.buffers.clear()

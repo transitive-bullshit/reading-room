@@ -27,6 +27,7 @@ const TableScene = dynamic(() => import('./scene/table-scene'), {
   ssr: false,
   loading: () => <RoomBackdrop />
 })
+
 const groupingOptions = [
   { value: 'free', label: 'Free pile' },
   { value: 'genre', label: 'Genre' },
@@ -49,8 +50,10 @@ export function ReadingRoom({ library }: { library: LibraryData }) {
   const [fire, setFire] = useState(true)
   const [audioEnabled, setAudioEnabled] = useState(true)
   const [ambientEnabled, setAmbientEnabled] = useState(true)
+
   const [grouping, setGrouping] =
     useState<NonNullable<SceneProps['grouping']>>('free')
+
   const [activeGroupId, setActiveGroupId] = useState<string>()
   const groupNavigation = useRef<HTMLElement>(null)
   const returnToGroups = useRef<HTMLButtonElement>(null)
@@ -59,18 +62,22 @@ export function ReadingRoom({ library }: { library: LibraryData }) {
   const entryAttempt = useRef(0)
   const sounds = useRef<RoomAudio | null>(null)
   const books = useMemo(() => getFeaturedBooks(library.books), [library])
+
   const groups = useMemo(
     () => buildPileGroups(books, grouping),
     [books, grouping]
   )
+
   const activeGroup =
     grouping !== 'free'
       ? groups.find((group) => group.id === activeGroupId)
       : undefined
+
   const visibleBooks = activeGroup?.books ?? books
   const started = entry === 'opening' && sceneReady && audioReady
   const entryReady = sceneReady && audioPrepared
   const entryBusy = entry === 'opening' || (!sceneError && !entryReady)
+
   const entryLabel =
     entry === 'opening'
       ? 'Opening…'
@@ -85,10 +92,12 @@ export function ReadingRoom({ library }: { library: LibraryData }) {
     // Resume synchronously in the gesture, before waiting for either preload.
     const ready = sounds.current?.unlock() ?? Promise.resolve()
     setEntry('opening')
+
     if (sceneError) {
       setSceneError(false)
       setReplay((value) => value + 1)
     }
+
     void ready.then(() => {
       if (entryAttempt.current === attempt) setAudioReady(true)
     })
@@ -108,6 +117,7 @@ export function ReadingRoom({ library }: { library: LibraryData }) {
   const leaveGroup = useCallback(() => {
     focusBreadcrumb.current = false
     setActiveGroupId(undefined)
+
     groupNavigation.current
       ?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')
       ?.focus({ preventScroll: true })
@@ -125,6 +135,7 @@ export function ReadingRoom({ library }: { library: LibraryData }) {
       groupNavigation.current
         ?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')
         ?.focus({ preventScroll: true })
+
       keyboardEntry.current = false
     }
   }, [started])
@@ -132,6 +143,7 @@ export function ReadingRoom({ library }: { library: LibraryData }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement
+
       if (
         event.defaultPrevented ||
         selected ||
@@ -144,11 +156,13 @@ export function ReadingRoom({ library }: { library: LibraryData }) {
         event.altKey
       )
         return
+
       if (event.key === 'Escape' && activeGroup) {
         event.preventDefault()
         leaveGroup()
       } else if (event.key.toLowerCase() === 'r') replayBooks()
     }
+
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [activeGroup, leaveGroup, selected, createOpen, replayBooks, started])
@@ -157,9 +171,11 @@ export function ReadingRoom({ library }: { library: LibraryData }) {
     const audio = createRoomAudio()
     let cancelled = false
     sounds.current = audio
+
     void audio.prepare().then(() => {
       if (!cancelled) setAudioPrepared(true)
     })
+
     return () => {
       cancelled = true
       audio.dispose()
@@ -168,6 +184,7 @@ export function ReadingRoom({ library }: { library: LibraryData }) {
   }, [])
 
   useEffect(() => sounds.current?.setAudioEnabled(audioEnabled), [audioEnabled])
+
   useEffect(
     () => sounds.current?.setAmbientEnabled(ambientEnabled),
     [ambientEnabled]
@@ -177,6 +194,7 @@ export function ReadingRoom({ library }: { library: LibraryData }) {
     setSceneReady(true)
     setSceneError(false)
   }, [])
+
   const failScene = useCallback(() => {
     entryAttempt.current++
     setAudioReady(false)
@@ -287,6 +305,7 @@ export function ReadingRoom({ library }: { library: LibraryData }) {
               <div role='group' aria-label='Book grouping'>
                 {groupingOptions.map((option) => (
                   <button
+                    type='button'
                     key={option.value}
                     aria-pressed={grouping === option.value}
                     onClick={() => {
@@ -300,6 +319,7 @@ export function ReadingRoom({ library }: { library: LibraryData }) {
                 ))}
               </div>
               <button
+                type='button'
                 className='room-replay'
                 onClick={replayBooks}
                 aria-label='Drop the books again'
@@ -313,6 +333,7 @@ export function ReadingRoom({ library }: { library: LibraryData }) {
                 <ol>
                   <li>
                     <button
+                      type='button'
                       ref={returnToGroups}
                       aria-label={`Return to all ${books.length} books grouped by ${groupingOptions.find((option) => option.value === grouping)?.label}`}
                       onClick={leaveGroup}
@@ -363,18 +384,21 @@ export function ReadingRoom({ library }: { library: LibraryData }) {
         </nav>
         <div className='room-atmosphere'>
           <button
+            type='button'
             aria-pressed={rain}
             onClick={() => setRain((value) => !value)}
           >
             Rain <span>{rain ? 'on' : 'off'}</span>
           </button>
           <button
+            type='button'
             aria-pressed={fire}
             onClick={() => setFire((value) => !value)}
           >
             Firelight <span>{fire ? 'on' : 'off'}</span>
           </button>
           <button
+            type='button'
             aria-pressed={audioEnabled}
             onClick={() => {
               if (!audioEnabled && started) void sounds.current?.unlock()
@@ -387,6 +411,7 @@ export function ReadingRoom({ library }: { library: LibraryData }) {
             Audio <span>{audioEnabled ? 'on' : 'off'}</span>
           </button>
           <button
+            type='button'
             aria-pressed={ambientEnabled}
             onClick={() => setAmbientEnabled((value) => !value)}
             aria-label={

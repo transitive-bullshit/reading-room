@@ -24,17 +24,21 @@ export function CreateRoomDialog({
   useLayoutEffect(() => {
     const dialog = dialogRef.current
     if (!dialog) return
+
     const trigger =
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null
+
     const keyboard = trigger?.matches(':focus-visible') ?? false
+
     const reduced = window.matchMedia(
       '(prefers-reduced-motion: reduce)'
     ).matches
 
     dialog.showModal()
     titleRef.current?.focus({ preventScroll: true })
+
     const animation = keyboard
       ? undefined
       : panelRef.current?.animate(
@@ -51,6 +55,7 @@ export function CreateRoomDialog({
     return () => {
       animation?.cancel()
       if (dialog.open) dialog.close()
+
       if (trigger?.isConnected && !document.querySelector('dialog[open]')) {
         trigger.focus({ preventScroll: true })
       }
@@ -77,6 +82,7 @@ export function CreateRoomDialog({
   )
 
   return (
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Native modal supports Escape and a close button; pointer handlers dismiss on backdrop clicks.
     <dialog
       ref={dialogRef}
       className='rr-create-room'
@@ -136,7 +142,7 @@ export function CreateRoomDialog({
         <div id={descriptionId} className='rr-create-room__description'>
           <p>
             This is a small personal experiment based on my Goodreads data,
-            built in part to test OpenAI's new{' '}
+            built in part to test OpenAI&apos;s new{' '}
             <a
               href='https://openai.com/index/gpt-6-astra/'
               rel='noopener noreferrer'
@@ -154,7 +160,7 @@ export function CreateRoomDialog({
           <p>
             If you’d like a personalized reading room for your own books, let me
             know in the launch thread on X by replying with a link to your
-            public Goodreads profile, and I'll get back to you shortly.
+            public Goodreads profile, and I&apos;ll get back to you shortly.
           </p>
           <p>Thank you, and happy reading!</p>
         </div>

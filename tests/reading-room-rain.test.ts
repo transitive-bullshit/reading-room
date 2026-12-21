@@ -9,12 +9,15 @@ import {
 function onGlass(x: number, y: number) {
   return afterHoursWindowPanes.some((points) => {
     let inside = false
+
     for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
       const [xi, yi] = points[i]!
       const [xj, yj] = points[j]!
+
       if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi)
         inside = !inside
     }
+
     return inside
   })
 }
@@ -40,6 +43,7 @@ void test('rain still covers the glass on both sides of the window', () => {
     [430, 210]
   ] as const)
     assert.equal(onGlass(x, y), true)
+
   for (const pane of afterHoursWindowPanes) {
     for (const [x, y] of pane) {
       assert.ok(x >= 0 && x < afterHoursRainSize.width)

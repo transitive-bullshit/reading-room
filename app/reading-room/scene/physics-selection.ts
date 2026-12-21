@@ -18,6 +18,7 @@ export function createBookSelection() {
   mesh.renderOrder = 5
   const parentInverse = new THREE.Matrix4()
   const size = new THREE.Vector3()
+
   const shells = layers.map((layer) => {
     const shell = new THREE.Mesh(
       new THREE.BufferGeometry(),
@@ -32,6 +33,7 @@ export function createBookSelection() {
         toneMapped: false
       })
     )
+
     shell.raycast = () => {}
     shell.castShadow = false
     shell.receiveShadow = false
@@ -48,11 +50,14 @@ export function createBookSelection() {
     mesh.visible = bookMesh.visible && strength > 0.001
     if (!mesh.visible) return
     const { width, height, depth } = dimensions
+
     if (size.x !== width || size.y !== height || size.z !== depth) {
       size.set(width, height, depth)
+
       shells.forEach((shell, index) => {
         const spread = layers[index]!.spread
         shell.geometry.dispose()
+
         shell.geometry = new RoundedBoxGeometry(
           width + spread * 2,
           height + spread * 2,
@@ -62,13 +67,17 @@ export function createBookSelection() {
         )
       })
     }
+
     bookMesh.updateWorldMatrix(true, false)
+
     if (mesh.parent) {
       mesh.parent.updateWorldMatrix(true, false)
       parentInverse.copy(mesh.parent.matrixWorld).invert()
       mesh.matrix.multiplyMatrices(parentInverse, bookMesh.matrixWorld)
     } else mesh.matrix.copy(bookMesh.matrixWorld)
+
     mesh.matrixWorldNeedsUpdate = true
+
     shells.forEach((shell, index) => {
       shell.material.opacity = layers[index]!.opacity * strength
     })
@@ -76,10 +85,12 @@ export function createBookSelection() {
 
   function dispose() {
     mesh.removeFromParent()
+
     shells.forEach((shell) => {
       shell.geometry.dispose()
       shell.material.dispose()
     })
+
     mesh.clear()
   }
 

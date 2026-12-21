@@ -35,13 +35,16 @@ export function updateDragTarget(
   timeSeconds: number
 ) {
   const elapsed = timeSeconds - target.lastInputTime
+
   if (elapsed > 0.001 && elapsed < 0.12) {
     const blend = 1 - Math.exp(-elapsed / 0.008)
+
     const nextVelocity = {
       x: (position.x - target.position.x) / elapsed,
       y: (position.y - target.position.y) / elapsed,
       z: (position.z - target.position.z) / elapsed
     }
+
     const scale = Math.min(
       1,
       20 /
@@ -50,12 +53,14 @@ export function updateDragTarget(
           Math.hypot(nextVelocity.x, nextVelocity.y, nextVelocity.z)
         )
     )
+
     target.velocity.x += (nextVelocity.x * scale - target.velocity.x) * blend
     target.velocity.y += (nextVelocity.y * scale - target.velocity.y) * blend
     target.velocity.z += (nextVelocity.z * scale - target.velocity.z) * blend
   } else if (elapsed >= 0.12) {
     target.velocity = { x: 0, y: 0, z: 0 }
   }
+
   target.position = { ...position }
   target.lastInputTime = timeSeconds
 }
@@ -76,6 +81,7 @@ export function applyBookDrag(
   // One physics step of grace covers the next input sample. Stale velocity then
   // decays in milliseconds so a stationary pointer does not keep pulling ahead.
   const follow = Math.exp(-Math.max(0, inputAge - deltaSeconds) / 0.01)
+
   const force = {
     x:
       (target.position.x - point.x) * POSITION_GAIN +
@@ -88,12 +94,14 @@ export function applyBookDrag(
       (target.position.z - point.z) * POSITION_GAIN +
       (target.velocity.z * follow - velocity.z) * VELOCITY_GAIN
   }
+
   const scale =
     mass *
     Math.min(
       1,
       MAX_ACCELERATION / Math.max(0.001, Math.hypot(force.x, force.y, force.z))
     )
+
   body.addForce(
     { x: force.x * scale, y: force.y * scale, z: force.z * scale },
     true
